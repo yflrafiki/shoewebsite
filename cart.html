@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Your Cart</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="css/cart.css" />
+  </head>
+
+  <body class="bg-light">
+    <div class="container py-5">
+      <h1 class="text-center mb-4">🛒 Your Cart</h1>
+
+      <!-- Cart Items -->
+      <div id="cart-container" class="row g-3 mb-4"></div>
+
+      <!-- Total Section -->
+      <div id="total-container" class="text-center mb-4 fw-bold fs-5"></div>
+
+      <!-- Payment Info -->
+      <div class="card p-4 shadow-sm">
+        <h3>Payment Info</h3>
+        <p>
+          Please send payment to this number:
+          <strong class="text-success">+233 501 234 567</strong>
+        </p>
+
+        <form id="orderForm" class="mt-3">
+          <div class="mb-3">
+            <input
+              type="text"
+              id="name"
+              class="form-control"
+              placeholder="Your Name"
+              required
+            />
+          </div>
+          <div class="mb-3">
+            <input
+              type="text"
+              id="phone"
+              class="form-control"
+              placeholder="Phone Number"
+              required
+            />
+          </div>
+          <div class="mb-3">
+            <input
+              type="text"
+              id="transaction"
+              class="form-control"
+              placeholder="Transaction ID"
+              required
+            />
+          </div>
+          <button id="submitBtn" type="submit" class="btn btn-primary w-100">
+            Confirm Order
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <script>
+      // ============================
+      // Supabase setup
+      // ============================
+      const SUPABASE_URL = "https://vkmgqoxqrliuxuitetec.supabase.co";
+      const SUPABASE_KEY =
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZrbWdxb3hxcmxpdXh1aXRldGVjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjIxNTk4NTAsImV4cCI6MjA3NzczNTg1MH0.AgPWmdmhhDpi09El445X7bgvzXn7ZWN6nHUNPUPhrJY";
+      const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+      // ============================
+      // Load Cart Items
+      // ============================
+      const cartContainer = document.getElementById("cart-container");
+      const totalContainer = document.getElementById("total-container");
+      let cart = JSON.parse(localStorage.getItem("cart")) || [];
+
+      function renderCart() {
+        if (cart.length === 0) {
+          cartContainer.innerHTML =
+            '<p class="text-center text-muted">🛍 Your cart is empty.</p>';
+          totalContainer.innerHTML = "";
+          return;
+        }
+
+        let total = 0;
+        cartContainer.innerHTML = cart
+          .map((item, index) => {
+            total += item.price;
+            return `
+              <div class="col-md-4">
+                <div class="card shadow-sm h-100">
+                  <img src="${item.image}" class="card-img-top" alt="Shoe Image" />
+                  <div class="card-body text-center">
+                    <h5 class="card-title">${item.title}</h5>
+                    <p class="card-text text-success fw-bold">₵${item.price.toFixed(
+                      2
+                    )}</p>
+                    <button class="btn btn-danger btn-sm" onclick="removeItem(${index})">
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </div>`;
+          })
+          .join("");
+
+        totalContainer.innerHTML = `Total: ₵${total.toFixed(2)}`;
+      }
+
+      // ============================
+      // Remove Item
+      // ============================
+      function removeItem(index) {
+        cart.splice(index, 1);
+        localStorage.setItem("cart", JSON.stringify(cart));
+        renderCart();
+      }
+
+      // ============================
+      // Submit Order
+      // ============================
+      document
+        .getElementById("orderForm")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+
+          const name = document.getElementById("name").value.trim();
+          const phone = document.getElementById("phone").value.trim();
+          const transaction = document
+            .getElementById("transaction")
+            .value.trim();
+
+          if (!name || !phone || !transaction) {
+            alert("⚠️ Please fill in all fields before confirming your order.");
+            return;
+          }
+
+          if (cart.length === 0) {
+            alert("🛒 Your cart is empty!");
+            return;
+          }
+
+          const submitBtn = document.getElementById("submitBtn");
+          submitBtn.disabled = true;
+          submitBtn.innerText = "Processing...";
+
+          try {
+            for (const item of cart) {
+              const { error } = await supabase.from("orders").insert({
+                customer_name: name,
+                customer_phone: phone,
+                transaction_id: transaction,
+                shoe_title: item.title,
+                shoe_image: item.image,
+                price: item.price,
+              });
+              if (error) throw error;
+            }
+
+            alert("✅ Order submitted successfully!");
+            localStorage.removeItem("cart");
+            window.location.href = "index.html";
+          } catch (error) {
+            alert("❌ Error submitting order: " + error.message);
+          } finally {
+            submitBtn.disabled = false;
+            submitBtn.innerText = "Confirm Order";
+          }
+        });
+
+      renderCart();
+    </script>
+  </body>
+</html>
